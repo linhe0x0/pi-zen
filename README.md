@@ -1,0 +1,52 @@
+# pi-zen
+
+A [pi](https://pi.dev) extension that collapses each turn's thinking and tool
+activity into a single expandable summary line, keeping the transcript clean.
+
+```
+▸ 14 commands, 10 edits, 35 thoughts, 11 reads, 10 tools   ctrl+o to expand
+```
+
+Expand to see everything that happened:
+
+```
+▾ 14 commands, 10 edits, 35 thoughts, 11 reads, 10 tools
+
+  $ npm test
+
+  test output…
+
+  read src/index.ts
+```
+
+## Install
+
+```sh
+make sync
+```
+
+Then run `/reload` in pi (or restart pi).
+
+## Usage
+
+- **ctrl+o** — expand or collapse all summaries
+- **ctrl+e / click** — expand or collapse one summary
+- Assistant messages always render normally; only thinking and tool activity
+  are collapsed.
+
+## Requirements
+
+- pi 1.7.0 or later
+- `hideThinkingBlock: true` in `settings.json` (press ctrl+t to toggle)
+
+## Development
+
+Requires Node.js and pnpm.
+
+```sh
+make install   # install dev dependencies
+make dev       # sync the extension and reload pi
+make test      # type-check and run tests
+make lint      # oxlint check
+make fmt       # format
+```
