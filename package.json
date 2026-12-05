@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"test": "tsc --noEmit && node test/behavior-test.ts",
 		"typecheck": "tsc --noEmit",
 		"lint": "oxlint",
 		"fmt": "oxfmt"

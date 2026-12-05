@@ -6,7 +6,7 @@ SHELL := bash
 EXT_DIR ?= $(HOME)/.pi/agent/extensions
 SRC      := src/pi-zen.ts
 
-.PHONY: help install dev test lint fmt clean typecheck sync
+.PHONY: help install link test lint fmt typecheck
 
 help: ## List available targets
 	@if [ -t 1 ] && [ -z "$${CI-}" ] && [ -z "$${NO_COLOR-}" ]; then C=$$(printf '\033[36m'); R=$$(printf '\033[0m'); else C=''; R=''; fi; \
@@ -18,11 +18,15 @@ install: ## Install dev tools (typescript, oxlint, oxfmt, pi types) — the only
 	@echo "==> Installing dev dependencies"
 	pnpm install
 
-dev: sync ## Sync the extension, then run /reload in pi
+link: ## Link the extension as ~/.pi/agent/extensions/pi-zen.ts
+	@echo "==> Linking extension to $(EXT_DIR)/pi-zen.ts"
+	@mkdir -p $(EXT_DIR)
+	ln -sfn $(CURDIR)/$(SRC) $(EXT_DIR)/pi-zen.ts
+	@echo "==> Run /reload in pi to apply"
 
-test: typecheck ## Run checks (typecheck + behavioral harness)
-	@echo "==> Behavioral harness"
-	@node test/behavior-test.ts
+test: ## Run checks (typecheck + behavioral harness)
+	@echo "==> Test"
+	pnpm run --silent test
 
 lint: ## Lint with biome
 	@echo "==> Linting"
@@ -32,16 +36,6 @@ fmt: ## Format with biome
 	@echo "==> Formatting"
 	pnpm run --silent fmt
 
-clean: ## Remove dev dependencies (node_modules is this repo's only artifact)
-	@echo "==> Removing node_modules"
-	rm -rf node_modules
-
 typecheck: ## Type-check the extension against the pinned pi types
 	@echo "==> Type-checking"
 	pnpm exec tsc --noEmit
-
-sync: ## Install the extension as ~/.pi/agent/extensions/pi-zen.ts
-	@echo "==> Installing extension to $(EXT_DIR)/pi-zen.ts"
-	@mkdir -p $(EXT_DIR)
-	cp $(SRC) $(EXT_DIR)/pi-zen.ts
-	@echo "==> Run /reload in pi to apply"

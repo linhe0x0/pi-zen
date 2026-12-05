@@ -22,7 +22,7 @@ Expand to see everything that happened:
 ## Install
 
 ```sh
-make sync
+make link
 ```
 
 Then run `/reload` in pi (or restart pi).
@@ -45,7 +45,7 @@ Requires Node.js and pnpm.
 
 ```sh
 make install   # install dev dependencies
-make dev       # sync the extension and reload pi
+make link      # link the extension, then /reload in pi
 make test      # type-check and run tests
 make lint      # oxlint check
 make fmt       # format
