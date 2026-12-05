@@ -3,39 +3,28 @@ SHELL := bash
 .DELETE_ON_ERROR:
 .DEFAULT_GOAL := help
 
-EXT_DIR ?= $(HOME)/.pi/agent/extensions
-SRC      := src/pi-zen.ts
-
-.PHONY: help install link test lint fmt typecheck
+.PHONY: help install uninstall test lint fmt typecheck
 
 help: ## List available targets
 	@if [ -t 1 ] && [ -z "$${CI-}" ] && [ -z "$${NO_COLOR-}" ]; then C=$$(printf '\033[36m'); R=$$(printf '\033[0m'); else C=''; R=''; fi; \
 	grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
 		| awk -v c="$$C" -v r="$$R" 'BEGIN { FS = ":.*?## " } { printf "  %s%-14s%s %s\n", c, $$1, r, $$2 }'
 
-install: ## Install dev tools (typescript, oxlint, oxfmt, pi types) — the only network step
-	@command -v pnpm >/dev/null || { echo "pnpm not found - install pnpm first"; exit 1; }
-	@echo "==> Installing dev dependencies"
-	pnpm install
+install: ## Register this repo as a pi package (themes + extensions, loaded live)
+	pi install .
+	@echo "Registered. Unregister with 'make uninstall'."
 
-link: ## Link the extension as ~/.pi/agent/extensions/pi-zen.ts
-	@echo "==> Linking extension to $(EXT_DIR)/pi-zen.ts"
-	@mkdir -p $(EXT_DIR)
-	ln -sfn $(CURDIR)/$(SRC) $(EXT_DIR)/pi-zen.ts
-	@echo "==> Run /reload in pi to apply"
+uninstall: ## Remove the package registration
+	pi remove .
 
 test: ## Run checks (typecheck + behavioral harness)
-	@echo "==> Test"
-	pnpm run --silent test
+	pnpm run test
 
-lint: ## Lint with biome
-	@echo "==> Linting"
-	pnpm run --silent lint
+lint: ## Lint with oxlint
+	pnpm run lint
 
-fmt: ## Format with biome
-	@echo "==> Formatting"
-	pnpm run --silent fmt
+fmt: ## Format with oxfmt
+	pnpm run fmt
 
 typecheck: ## Type-check the extension against the pinned pi types
-	@echo "==> Type-checking"
-	pnpm exec tsc --noEmit
+	pnpm run typecheck

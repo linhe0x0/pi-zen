@@ -22,10 +22,10 @@ Expand to see everything that happened:
 ## Install
 
 ```sh
-make link
+make install
 ```
 
-Then run `/reload` in pi (or restart pi).
+Then run `/reload` in pi (or restart pi). Unregister with `make uninstall`.
 
 ## Usage
 
@@ -44,8 +44,8 @@ Then run `/reload` in pi (or restart pi).
 Requires Node.js and pnpm.
 
 ```sh
-make install   # install dev dependencies
-make link      # link the extension, then /reload in pi
+pnpm install   # install dev dependencies
+make install   # register this repo as a pi package, then /reload in pi
 make test      # type-check and run tests
 make lint      # oxlint check
 make fmt       # format
