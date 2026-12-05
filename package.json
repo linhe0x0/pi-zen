@@ -2,6 +2,9 @@
 	"name": "pi-zen",
 	"private": true,
 	"type": "module",
+	"pi": {
+		"extensions": ["./src/pi-zen.ts"]
+	},
 	"scripts": {
 		"test": "tsc --noEmit && node test/behavior-test.ts",
 		"typecheck": "tsc --noEmit",
