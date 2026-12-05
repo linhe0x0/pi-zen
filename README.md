@@ -33,6 +33,10 @@ Then run `/reload` in pi (or restart pi). Unregister with `make uninstall`.
 - **ctrl+e / click** — expand or collapse one summary
 - Assistant messages always render normally; only thinking and tool activity
   are collapsed.
+- `subagent` cards render natively; pi handles them and they are never folded
+  into a summary.
+- Inside subagent runner processes (`PI_SUBAGENT_CHILD=1`) the extension
+  registers nothing and stays inert.
 
 ## Requirements
 

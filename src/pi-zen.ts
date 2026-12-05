@@ -26,7 +26,9 @@
  * pressing ctrl+e expands the captured details inline.
  *
  * How it works:
- * - pi.registerToolRenderer() makes every tool row render zero lines.
+ * - pi.registerToolRenderer() makes every tool row render zero lines. Tools
+ *   in NATIVE_TOOLS (subagent) pass straight through instead: pi renders
+ *   their cards natively and they stay out of the counts and live rows.
  * - ctx.ui.setHiddenThinkingLabel("") plus the built-in `hideThinkingBlock`
  *   setting makes assistant thinking blocks render nothing.
  * - The summary appears live: the first event of a region appends a
@@ -50,6 +52,8 @@
  * Notes:
  * - Requires `hideThinkingBlock: true` in settings.json (or ctrl+t) so native
  *   thinking rows stay hidden.
+ * - Ambient copies loaded into subagent runner processes (PI_SUBAGENT_CHILD=1)
+ *   register nothing and stay inert.
  * - Overrides any other extension's tool renderers (this resolver ignores
  *   next()).
  * - Click-to-expand requires fullscreen mode (pi's default); ctrl+e toggles
@@ -113,6 +117,9 @@ const MAX_LABEL_CHARS = 160;
 function emptyCounts(): Record<Bucket, number> {
   return { commands: 0, edits: 0, thoughts: 0, reads: 0, tools: 0 };
 }
+
+/** Tools whose cards pi renders natively; never folded into a summary. */
+const NATIVE_TOOLS = new Set<string>(["subagent"]);
 
 function bucketOf(toolName: string): Bucket {
   if (toolName === "bash" || toolName === "powershell") return "commands";
@@ -773,6 +780,10 @@ class LiveSummaryComponent implements Component {
 // ============================================================================
 
 export default function turnSummaryExtension(pi: ExtensionAPI): void {
+  // Ambient copies load into background subagent children (the detached
+  // runner process). The transcript there is never drawn, so register
+  // nothing; PI_SUBAGENT_CHILD is pi-subagents' own marker for this.
+  if (process.env.PI_SUBAGENT_CHILD === "1") return;
   // Hidden thinking must render nothing, not the default "Thinking..." label.
   pi.on("session_start", (_event, ctx) => {
     ctx.ui.setHiddenThinkingLabel("");
@@ -791,8 +802,10 @@ export default function turnSummaryExtension(pi: ExtensionAPI): void {
 
   // Hide every native tool row: self shell + empty renderers = zero lines.
   // The native renderers are captured first, so the expanded summary view can
-  // draw each tool row the way pi would have.
+  // draw each tool row the way pi would have. NATIVE_TOOLS skip the capture
+  // and return the resolver chain unchanged, so pi draws their cards natively.
   pi.registerToolRenderer((toolName, next) => {
+    if (NATIVE_TOOLS.has(toolName)) return next();
     if (!nativeRenderers.has(toolName)) {
       try {
         nativeRenderers.set(toolName, next());
@@ -852,7 +865,7 @@ export default function turnSummaryExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("tool_execution_start", (event) => {
-    if (event.parentToolCallId) return;
+    if (event.parentToolCallId || NATIVE_TOOLS.has(event.toolName)) return;
     const item: ToolItem = {
       kind: "tool",
       tool: event.toolName,
@@ -871,7 +884,7 @@ export default function turnSummaryExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("tool_execution_update", (event) => {
-    if (event.parentToolCallId) return;
+    if (event.parentToolCallId || NATIVE_TOOLS.has(event.toolName)) return;
     const running = runningTools.get(event.toolCallId);
     if (!running) return;
     running.lastPartial = event.partialResult;
@@ -879,7 +892,7 @@ export default function turnSummaryExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("tool_execution_end", (event) => {
-    if (event.parentToolCallId) return;
+    if (event.parentToolCallId || NATIVE_TOOLS.has(event.toolName)) return;
     const running = runningTools.get(event.toolCallId);
     if (!running) return;
     clearTimeout(running.timer);

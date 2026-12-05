@@ -28,6 +28,7 @@ function makeHarness() {
   const handlers = new Map<string, Array<(event: never, ctx?: never) => void>>();
   const entries: FakeEntry[] = [];
   const entryRenderers = new Map<string, (entry: object, options: never, theme: never) => unknown>();
+  const applied = new Map<string, unknown>();
   const liveEntryObj = {};
 
   const pi = {
@@ -37,7 +38,7 @@ function makeHarness() {
       handlers.set(name, list);
     },
     registerToolRenderer(factory: (name: string, next: () => unknown) => unknown) {
-      for (const [name, renderers] of Object.entries(nativeRenderers)) factory(name, () => renderers);
+      for (const [name, renderers] of Object.entries(nativeRenderers)) applied.set(name, factory(name, () => renderers));
     },
     registerEntryRenderer(type: string, fn: (entry: object, options: never, theme: never) => unknown) {
       entryRenderers.set(type, fn);
@@ -68,7 +69,7 @@ function makeHarness() {
     return stripAnsi(region.render(width).join("\n"));
   };
 
-  return { pi, emit, entries, render, liveEntryObj };
+  return { pi, emit, entries, render, liveEntryObj, applied };
 }
 
 const sessionCtx = { ui: { setHiddenThinkingLabel() {}, notify() {} } };
@@ -121,6 +122,11 @@ const nativeRenderers = {
   edit: {
     renderCall(args: { path?: string }) {
       return new Text(`edit ${args.path ?? ""}`, 0, 0);
+    },
+  },
+  subagent: {
+    renderCall(args: { agent?: string }) {
+      return new Text(`subagent ${args.agent ?? "?"}`, 0, 0);
     },
   },
 };
@@ -413,6 +419,43 @@ const tests: Array<[string, () => Promise<void>]> = [
       assert.match(after, /1 read/);
       assert.ok(!after.includes("a.ts"), "finished parallel tool merges");
       assert.match(after, /b\.ts/, "other parallel tool stays");
+    },
+  ],
+  [
+    "stays inert inside a subagent runner process",
+    async () => {
+      process.env.PI_SUBAGENT_CHILD = "1";
+      try {
+        const h = makeHarness();
+        h.emit("session_start", {}, sessionCtx);
+        h.emit("tool_execution_start", { toolCallId: "t1", toolName: "bash", args: { command: "npm test" } });
+        h.emit("tool_execution_end", { toolCallId: "t1", durationMs: 100, isError: false, result: { content: [] } });
+        await sleep(600);
+        assert.equal(h.applied.size, 0, "no tool renderers hidden");
+        assert.equal(h.entries.length, 0, "no summary entries appended");
+      } finally {
+        delete process.env.PI_SUBAGENT_CHILD;
+      }
+    },
+  ],
+  [
+    "native tools pass through to pi and never fold into the summary",
+    async () => {
+      const h = makeHarness();
+      h.emit("session_start", {}, sessionCtx);
+      h.emit("tool_execution_start", { toolCallId: "s1", toolName: "subagent", args: { agent: "reviewer" } });
+      h.emit("tool_execution_update", {
+        toolCallId: "s1",
+        toolName: "subagent",
+        partialResult: { content: [{ type: "text", text: "streaming" }] },
+      });
+      await sleep(600);
+      assert.equal(h.applied.get("subagent"), nativeRenderers.subagent, "subagent resolver returns the native renderers unchanged");
+      assert.notEqual(h.applied.get("bash"), nativeRenderers.bash, "other tools stay hidden behind empty renderers");
+      assert.equal(h.entries.find((entry) => entry.type === "turn-summary-live"), undefined, "no live summary row for a native-only turn");
+      h.emit("tool_execution_end", { toolCallId: "s1", durationMs: 5000, isError: false, result: { content: [] } });
+      h.emit("message_start", { message: { role: "user", content: "next" } });
+      assert.equal(h.entries.find((entry) => entry.type === "turn-summary"), undefined, "no persisted summary for a native-only turn");
     },
   ],
   [
