@@ -111,7 +111,8 @@ interface TurnSummaryData {
   items: SummaryItem[];
 }
 
-const MAX_THOUGHT_CHARS = 4000;
+/** The persisted thought preview is one width-truncated line when expanded. */
+const MAX_THOUGHT_PREVIEW_CHARS = 300;
 const MAX_LABEL_CHARS = 160;
 
 function emptyCounts(): Record<Bucket, number> {
@@ -254,14 +255,14 @@ function syncThinking(message: AssistantMessage): void {
     openThought = { kind: "thought", text: "" };
     msgRunStart = runStart;
   }
-  openThought.text = text.slice(0, MAX_THOUGHT_CHARS);
+  openThought.text = text;
 }
 
 /** Counts the streaming thought into the summary; it leaves the active line. */
 function closeThought(): void {
   if (openThought === undefined) return;
   region.counts.thoughts++;
-  region.items.push(openThought);
+  region.items.push({ kind: "thought", text: openThought.text.slice(0, MAX_THOUGHT_PREVIEW_CHARS) });
   openThought = undefined;
   msgRunStart = -1;
 }

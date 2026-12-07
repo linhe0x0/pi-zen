@@ -163,6 +163,39 @@ const tests: Array<[string, () => Promise<void>]> = [
     },
   ],
   [
+    "long streaming thought keeps following the latest line; persisted copy stays preview-sized",
+    async () => {
+      const h = makeHarness();
+      h.emit("session_start", {}, sessionCtx);
+      const head = "filler reasoning ".repeat(400);
+      const tail = "the answer is in the cache layer";
+      h.emit("message_update", thinkingEvent(head));
+      const live = h.entries.find((entry) => entry.type === "turn-summary-live");
+      assert.ok(live, "live row appended");
+      h.emit("message_update", thinkingEvent(`${head}\n${tail}`));
+      const out = h.render(live);
+      assert.match(
+        out,
+        new RegExp(`[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] ${tail}`),
+        `preview follows the tail past the persisted cap:\n${out}`,
+      );
+      h.emit("message_end", {
+        message: { role: "assistant", content: [{ type: "thinking", thinking: `${head}\n${tail}` }] },
+      });
+      h.emit("agent_end");
+      const summary = h.entries.filter((entry) => entry.type === "turn-summary").pop();
+      assert.ok(summary, "persisted summary appended");
+      const data = summary.data as { items: Array<{ kind: string; text: string }> };
+      const thought = data.items.find((item) => item.kind === "thought");
+      assert.ok(thought, "thought persisted");
+      assert.ok(
+        thought.text.length <= 300,
+        `persisted thought stays preview-sized (got ${thought.text.length})`,
+      );
+      assert.ok(!thought.text.includes(tail), "persisted preview is the head, not the live tail");
+    },
+  ],
+  [
     "closing a thought counts it and clears the active line",
     async () => {
       const h = makeHarness();
